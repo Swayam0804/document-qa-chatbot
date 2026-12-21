@@ -1,0 +1,8 @@
+IT SECURITY POLICY (fictional sample)
+
+Passwords must be at least 14 characters long and are rotated every 90 days.
+Multi-factor authentication is mandatory for email, the VPN and the source code host.
+Production databases may only be accessed through the bastion host, and every session is recorded.
+Security incidents must be reported to the security team within 1 hour of discovery using the #sec-incident channel.
+Personal USB storage devices are blocked on company laptops.
+Customer data is encrypted at rest with AES-256 and backups are kept for 35 days.

@@ -1,0 +1,5 @@
+.docqa_index/
+__pycache__/
+.venv/
+bench/results.json
+bench-ci.json

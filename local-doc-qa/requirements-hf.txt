@@ -1,0 +1,5 @@
+# Optional: Hugging Face embeddings instead of Ollama (pulls in PyTorch, ~1-2 GB).
+# Use with: --embed-model sentence-transformers/all-MiniLM-L6-v2
+-r requirements.txt
+langchain-huggingface>=0.1
+sentence-transformers>=3.0

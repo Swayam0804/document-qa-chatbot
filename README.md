@@ -1,5 +1,12 @@
 # Document Q&A Chatbot (RAG Pipeline)
 
+[![skill tests](https://github.com/Swayam0804/document-qa-chatbot/actions/workflows/skill-tests.yml/badge.svg)](https://github.com/Swayam0804/document-qa-chatbot/actions/workflows/skill-tests.yml)
+
+> **New: [`local-doc-qa/`](local-doc-qa/) is the same RAG pipeline rebuilt as a CLI and AI-agent skill.**
+> It adds incremental multi-file indexing, page-level source citations, `--json` output for agents,
+> Ollama embeddings (no PyTorch), pickle-free index storage, tests on every push and an accuracy benchmark.
+> Start with the [skill README](local-doc-qa/README.md). The Flask web app below still works as before.
+
 A locally-hosted document Q&A system built with Flask, LangChain, FAISS, and Ollama.
 Upload a PDF, DOCX, or CSV — then ask questions about it. Answers come strictly from your document, not the LLM's training data.
 
