@@ -94,6 +94,15 @@ def collect_files(paths):
     return files
 
 
+def source_name(path: Path, absolute=False) -> str:
+    if not absolute:
+        try:
+            return os.path.relpath(path)
+        except ValueError:  # other drive on Windows
+            pass
+    return str(path.resolve())
+
+
 def sha256(path: Path) -> str:
     h = hashlib.sha256()
     with open(path, "rb") as f:
@@ -261,7 +270,7 @@ def cmd_ingest(args):
 
     report = {"added": [], "skipped": [], "updated": [], "failed": []}
     for path in collect_files(args.paths):
-        source = str(path.resolve()) if args.absolute else os.path.relpath(path)
+        source = source_name(path, args.absolute)
         ext = path.suffix.lower()
         if ext not in LOADERS:
             report["failed"].append({"file": source, "error": f"unsupported type {ext}"})
@@ -274,7 +283,7 @@ def cmd_ingest(args):
         try:
             chunks = split_pages(LOADERS[ext](path), source,
                                  args.chunk_size, args.chunk_overlap)
-        except Exception as e:  # a bad file should not stop the batch
+        except Exception as e:
             report["failed"].append({"file": source, "error": str(e)})
             continue
         if not chunks:
@@ -491,7 +500,7 @@ def build_parser():
 
 
 def main(argv=None):
-    for stream in (sys.stdout, sys.stderr):  # Windows consoles default to cp1252
+    for stream in (sys.stdout, sys.stderr):
         if hasattr(stream, "reconfigure"):
             stream.reconfigure(encoding="utf-8", errors="replace")
     args = build_parser().parse_args(argv)
