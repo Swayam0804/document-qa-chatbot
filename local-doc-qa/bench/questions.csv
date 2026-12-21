@@ -1,0 +1,21 @@
+question,expected_file,expected_answer
+How many days of paid annual leave do full-time employees get?,employee_handbook.md,24
+What are the core working hours?,employee_handbook.md,10:00
+How many days per week can employees work remotely?,employee_handbook.md,3 days
+How often do engineers get a laptop refresh?,employee_handbook.md,36 months
+What is the notice period after probation?,offer_letter.txt,60 days
+How long is the probation period?,offer_letter.txt,6 months
+What is the annual base salary in the offer?,offer_letter.txt,"9,50,000"
+How large is the yearly learning budget?,offer_letter.txt,"40,000"
+What is the maximum payload of the K2 drone?,product_spec.md,2.5 kg
+How long does it take to fully charge the K2 battery?,product_spec.md,75 minutes
+What is the maximum wind speed the drone can fly in?,product_spec.md,38 km/h
+What happens if two motors fail?,product_spec.md,parachute
+What is the minimum password length?,it_security_policy.txt,14
+How quickly must security incidents be reported?,it_security_policy.txt,1 hour
+How long are backups kept?,it_security_policy.txt,35 days
+How are production databases accessed?,it_security_policy.txt,bastion
+What was revenue in Q3 2026?,quarterly_report.md,4.2 million
+How many drones were shipped in Q3?,quarterly_report.md,"1,340"
+Who leads the security team?,employees.csv,Chen Wei
+Which city does the battery engineer work in?,employees.csv,Pune
