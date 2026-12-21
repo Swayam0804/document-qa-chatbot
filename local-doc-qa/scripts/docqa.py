@@ -16,7 +16,7 @@ import sys
 from dataclasses import dataclass, field
 from pathlib import Path
 
-__version__ = "0.1.0"
+__version__ = "0.2.0"
 
 
 # Config
@@ -26,7 +26,6 @@ DEFAULT_LLM = os.environ.get("DOCQA_MODEL", "llama3")
 DEFAULT_OLLAMA_URL = os.environ.get("OLLAMA_HOST", "http://localhost:11434")
 if not DEFAULT_OLLAMA_URL.startswith("http"):
     DEFAULT_OLLAMA_URL = "http://" + DEFAULT_OLLAMA_URL
-SUPPORTED = {".pdf", ".docx", ".csv", ".txt", ".md"}
 INDEX_FILE, CHUNKS_FILE, META_FILE = "index.faiss", "chunks.jsonl", "meta.json"
 FORMAT_VERSION = 1
 
@@ -41,43 +40,54 @@ Question: {question}
 Answer:"""
 
 
+MAP_PROMPT = """Summarize these passages from {source} as short bullet points.
+End each point with its page tag, e.g. (p.3). Use only the passages.
+
+{text}
+
+Bullet points:"""
+
+REDUCE_PROMPT = """Write a summary of {source} in at most {words} words, using
+only the notes below. Start with one sentence on the main topic, then the key
+points as bullets. Keep the page tags, e.g. (p.3).
+
+{text}
+
+Summary:"""
+
+
 class DocQAError(Exception):
-    """An error with a message meant for the user (no traceback)."""
+    """Shown to the user without a traceback."""
 
 
 # Loaders: each returns a list of (text, metadata) "pages"
-def load_pdf(path: Path):
+def load_pdf(path):
     from pypdf import PdfReader
-    reader = PdfReader(str(path))
-    return [((page.extract_text() or ""), {"page": i})
-            for i, page in enumerate(reader.pages, start=1)]
+    return [(pg.extract_text() or "", {"page": i})
+            for i, pg in enumerate(PdfReader(str(path)).pages, 1)]
 
 
-def load_docx(path: Path):
+def load_docx(path):
     import docx
     d = docx.Document(str(path))
-    parts = [p.text for p in d.paragraphs if p.text.strip()]
-    for table in d.tables:
-        for row in table.rows:
-            parts.append(" | ".join(c.text.strip() for c in row.cells))
+    parts = [p.text for p in d.paragraphs] + [
+        " | ".join(c.text.strip() for c in r.cells) for t in d.tables for r in t.rows]
     return [("\n".join(parts), {})]
 
 
-def load_csv(path: Path):
-    out = []
+def load_csv(path):
     with open(path, newline="", encoding="utf-8-sig", errors="replace") as f:
-        for i, row in enumerate(csv.DictReader(f), start=1):
-            text = "\n".join(f"{k}: {v}" for k, v in row.items() if k)
-            out.append((text, {"row": i}))
-    return out
+        return [("\n".join(f"{k}: {v}" for k, v in row.items() if k), {"row": i})
+                for i, row in enumerate(csv.DictReader(f), 1)]
 
 
-def load_text(path: Path):
+def load_text(path):
     return [(path.read_text(encoding="utf-8", errors="replace"), {})]
 
 
 LOADERS = {".pdf": load_pdf, ".docx": load_docx, ".csv": load_csv,
            ".txt": load_text, ".md": load_text}
+SUPPORTED = set(LOADERS)
 
 
 def collect_files(paths):
@@ -94,7 +104,7 @@ def collect_files(paths):
     return files
 
 
-def source_name(path: Path, absolute=False) -> str:
+def source_name(path, absolute=False):
     if not absolute:
         try:
             return os.path.relpath(path)
@@ -103,48 +113,33 @@ def source_name(path: Path, absolute=False) -> str:
     return str(path.resolve())
 
 
-def sha256(path: Path) -> str:
-    h = hashlib.sha256()
+def sha256(path):
     with open(path, "rb") as f:
-        for block in iter(lambda: f.read(1 << 20), b""):
-            h.update(block)
-    return h.hexdigest()
+        return hashlib.file_digest(f, "sha256").hexdigest()
 
 
 def split_pages(pages, source, chunk_size, overlap):
     from langchain_text_splitters import RecursiveCharacterTextSplitter
-    splitter = RecursiveCharacterTextSplitter(chunk_size=chunk_size,
-                                              chunk_overlap=overlap)
-    chunks = []
-    for text, meta in pages:
-        for piece in splitter.split_text(text):
-            if piece.strip():
-                chunks.append({"text": piece, "source": source, **meta})
-    return chunks
+    split = RecursiveCharacterTextSplitter(chunk_size=chunk_size, chunk_overlap=overlap)
+    return [{"text": t, "source": source, **meta}
+            for text, meta in pages for t in split.split_text(text) if t.strip()]
 
 
 # Embeddings
 class HashEmbeddings:
     """Bag-of-words hashing embedder. TEST USE ONLY (offline smoke test)."""
 
-    def __init__(self, dim=256):
-        self.dim = dim
-
-    def _one(self, text):
-        v = [0.0] * self.dim
+    def embed_query(self, text):
+        v = [0.0] * 256
         for tok in re.findall(r"[a-z0-9]+", text.lower()):
-            v[int(hashlib.md5(tok.encode()).hexdigest(), 16) % self.dim] += 1.0
+            v[int(hashlib.md5(tok.encode()).hexdigest(), 16) % 256] += 1.0
         return v
 
     def embed_documents(self, texts):
-        return [self._one(t) for t in texts]
-
-    def embed_query(self, text):
-        return self._one(text)
+        return [self.embed_query(t) for t in texts]
 
 
 def get_embeddings(model_name: str):
-    """'hash' (tests), 'ollama:<model>' (local Ollama), else a Hugging Face model."""
     if model_name == "hash":
         return HashEmbeddings()
     try:
@@ -161,8 +156,8 @@ def embed(fn, arg):
     try:
         return fn(arg)
     except Exception as e:
-        raise DocQAError(f"Embedding failed ({e}). For Ollama embeddings run `ollama serve` "
-                         "and `ollama pull nomic-embed-text`; see `doctor`.") from e
+        raise DocQAError(f"Embedding failed ({e}). Run `ollama serve` and "
+                         "`ollama pull nomic-embed-text`; see `doctor`.") from e
 
 
 def to_matrix(vectors):
@@ -170,7 +165,7 @@ def to_matrix(vectors):
     m = np.asarray(vectors, dtype="float32")
     norms = np.linalg.norm(m, axis=1, keepdims=True)
     norms[norms == 0] = 1.0
-    return m / norms  # unit vectors, so inner product == cosine similarity
+    return m / norms  # unit vectors: inner product == cosine
 
 
 # Index: FAISS vectors + JSONL chunks + JSON meta (no pickle)
@@ -230,17 +225,13 @@ class Store:
     def save(self):
         import faiss
         self.path.mkdir(parents=True, exist_ok=True)
-        tmp = {name: self.path / (name + ".tmp")
-               for name in (INDEX_FILE, CHUNKS_FILE, META_FILE)}
+        tmp = {n: self.path / (n + ".tmp") for n in (INDEX_FILE, CHUNKS_FILE, META_FILE)}
         faiss.write_index(self.index, str(tmp[INDEX_FILE]))
-        with open(tmp[CHUNKS_FILE], "w", encoding="utf-8") as f:
-            for c in self.chunks:
-                f.write(json.dumps(c, ensure_ascii=False) + "\n")
+        tmp[CHUNKS_FILE].write_text("".join(json.dumps(c, ensure_ascii=False) + "\n"
+                                            for c in self.chunks), encoding="utf-8")
         tmp[META_FILE].write_text(json.dumps(self.meta, indent=2), encoding="utf-8")
-        for name, t in tmp.items():  # meta last, so a crash leaves no "valid" half-index
-            if name != META_FILE:
-                os.replace(t, self.path / name)
-        os.replace(tmp[META_FILE], self.path / META_FILE)
+        for n, t in tmp.items():  # meta goes last, so a crash leaves no valid half-index
+            os.replace(t, self.path / n)
 
     def search(self, embeddings, query, k):
         self.require()
@@ -250,17 +241,25 @@ class Store:
                 for s, i in zip(scores[0], ids[0]) if i >= 0]
 
 
+def loc(c):
+    return f"p.{c['page']}" if "page" in c else f"row {c['row']}" if "row" in c else ""
+
+
 def cite(c):
-    loc = (f" p.{c['page']}" if "page" in c else
-           f" row {c['row']}" if "row" in c else "")
-    return f"{c['source']}{loc}"
+    return f"{c['source']} {loc(c)}".strip()
+
+
+def opened(args):
+    store = Store.open(args.index)
+    store.require()
+    return store, get_embeddings(store.meta["embed_model"])
 
 
 # Commands
 def cmd_ingest(args):
     store = Store.open(args.index)
-    model = store.meta.get("embed_model") or args.embed_model
-    if store.exists and args.embed_model_given and args.embed_model != model:
+    model = store.meta.get("embed_model") or args.embed_model or DEFAULT_EMBED_MODEL
+    if args.embed_model and args.embed_model != model:
         raise DocQAError(f"This index uses embedding model '{model}'. "
                          "Use the same model, or `reset` first.")
     store.meta.setdefault("format_version", FORMAT_VERSION)
@@ -281,14 +280,11 @@ def cmd_ingest(args):
             report["skipped"].append(source)
             continue
         try:
-            chunks = split_pages(LOADERS[ext](path), source,
-                                 args.chunk_size, args.chunk_overlap)
+            chunks = split_pages(LOADERS[ext](path), source, args.chunk_size, args.chunk_overlap)
+            if not chunks:
+                raise ValueError("no extractable text (scanned PDF? no OCR)")
         except Exception as e:
             report["failed"].append({"file": source, "error": str(e)})
-            continue
-        if not chunks:
-            report["failed"].append({"file": source, "error": "no extractable text "
-                                     "(scanned PDF? OCR is not supported)"})
             continue
         if known:
             store.remove_source(source)
@@ -303,19 +299,16 @@ def cmd_ingest(args):
     if args.json:
         emit(report)
     else:
-        print(f"Added {len(report['added'])}, updated {len(report['updated'])}, "
-              f"skipped {len(report['skipped'])} unchanged, failed {len(report['failed'])}. "
-              f"Index now holds {len(store.chunks)} chunks in {args.index}")
+        print(", ".join(f"{k} {len(v)}" for k, v in report.items() if k != "total_chunks")
+              + f". Index holds {len(store.chunks)} chunks in {args.index}")
         for f in report["failed"]:
             print(f"  FAILED {f['file']}: {f['error']}", file=sys.stderr)
-    return 1 if report["failed"] and not (report["added"] or report["updated"]
-                                          or report["skipped"]) else 0
+    return 1 if report["failed"] else 0
 
 
 def cmd_search(args):
-    store = Store.open(args.index)
-    store.require()
-    hits = store.search(get_embeddings(store.meta["embed_model"]), args.query, args.k)
+    store, emb = opened(args)
+    hits = store.search(emb, args.query, args.k)
     if args.json:
         emit({"query": args.query, "results": hits})
         return 0
@@ -327,29 +320,22 @@ def cmd_search(args):
 def call_llm(prompt, args):
     if args.model == "fake":  # TEST USE ONLY
         return "FAKE ANSWER based on [1]."
-    try:
-        from langchain_ollama import OllamaLLM
-    except ImportError as e:
-        raise DocQAError("Missing package langchain-ollama; run "
-                         "`pip install -r requirements.txt`") from e
-    llm = OllamaLLM(model=args.model, base_url=args.ollama_url, temperature=0)
+    from langchain_ollama import OllamaLLM
+    llm = OllamaLLM(model=args.model, base_url=args.ollama_url, temperature=0, num_ctx=8192)
     try:
         return llm.invoke(prompt)
     except Exception as e:
-        raise DocQAError(f"Ollama call failed ({e}). Is `ollama serve` running and "
-                         f"is the model pulled (`ollama pull {args.model}`)? "
-                         "Run `docqa.py doctor` to check.") from e
+        raise DocQAError(f"Ollama call failed ({e}). Run `ollama serve` and "
+                         f"`ollama pull {args.model}`; see `doctor`.") from e
 
 
 def cmd_ask(args):
-    store = Store.open(args.index)
-    store.require()
-    hits = store.search(get_embeddings(store.meta["embed_model"]), args.question, args.k)
+    store, emb = opened(args)
+    hits = store.search(emb, args.question, args.k)
     context = "\n\n".join(f"[{n}] ({cite(h)})\n{h['text'].strip()}"
                           for n, h in enumerate(hits, 1))
     answer = call_llm(PROMPT.format(context=context, question=args.question), args).strip()
-    sources = [{"n": n, "source": h["source"], "page": h.get("page"),
-                "row": h.get("row"), "score": h["score"]}
+    sources = [{"n": n, **{k: h.get(k) for k in ("source", "page", "row", "score")}}
                for n, h in enumerate(hits, 1)]
     if args.json:
         emit({"question": args.question, "answer": answer, "model": args.model,
@@ -359,6 +345,48 @@ def cmd_ask(args):
     print("\nSources:")
     for n, h in enumerate(hits, 1):
         print(f"  [{n}] {cite(h)}  (score {h['score']})")
+    return 0
+
+
+def batches(texts, size):
+    out, cur = [], ""
+    for t in texts:
+        if cur and len(cur) + len(t) > size:
+            out.append(cur)
+            cur = ""
+        cur += t + "\n\n"
+    return out + [cur] if cur else out
+
+
+def cmd_summarize(args):
+    store = Store.open(args.index)
+    store.require()
+    names = list(dict.fromkeys(c["source"] for c in store.chunks))
+    q = args.file.lower()
+    found = [n for n in names if n.lower() == q] or [
+        n for n in names if q in re.split(r"[\\/]", n)[-1].lower()]
+    if len(found) != 1:
+        raise DocQAError(f"{len(found)} indexed files match: {', '.join(found or names)}")
+    src = found[0]
+    chunks = [c for c in store.chunks if c["source"] == src]
+    parts = batches([f"({loc(c)}) {c['text'].strip()}" for c in chunks], args.batch_chars)
+    calls = 0
+    while len(parts) > 1:  # map step, repeated until the notes fit one prompt
+        notes = []
+        for i, part in enumerate(parts, 1):
+            log(args, f"summarizing part {i}/{len(parts)}")
+            notes.append(call_llm(MAP_PROMPT.format(source=src, text=part), args).strip())
+        calls += len(parts)
+        parts = batches(notes, args.batch_chars)
+    summary = call_llm(REDUCE_PROMPT.format(source=src, words=args.words, text=parts[0]),
+                       args).strip()
+    pages = sorted({c["page"] for c in chunks if "page" in c})
+    pages = f"{pages[0]}-{pages[-1]}" if pages else None
+    if args.json:
+        emit({"summary": summary, "file": src, "pages": pages, "chunks": len(chunks),
+              "model_calls": calls + 1})
+    else:
+        print(f"{summary}\n\nCovered: {src}, pages {pages or '-'}, {len(chunks)} chunks")
     return 0
 
 
@@ -373,8 +401,7 @@ def cmd_info(args):
     elif not store.exists:
         print(f"No index at {store.path}.")
     else:
-        print(f"Index: {store.path}\nEmbedding model: {info['embed_model']}\n"
-              f"Files: {len(info['files'])}, chunks: {info['total_chunks']}")
+        print(f"Index: {store.path} ({info['embed_model']}, {len(store.chunks)} chunks)")
         for name, n in info["files"].items():
             print(f"  {name}  ({n} chunks)")
     return 0
@@ -385,10 +412,10 @@ def cmd_reset(args):
     if not path.exists():
         print(f"Nothing to reset at {path}.")
         return 0
-    if not (path / META_FILE).exists():  # safety: never rm -rf an arbitrary folder
-        raise DocQAError(f"{path} does not look like a docqa index; refusing to delete it.")
+    if not (path / META_FILE).exists():  # never rm -rf an arbitrary folder
+        raise DocQAError(f"{path} is not a docqa index; not deleting it.")
     if not args.yes:
-        raise DocQAError(f"This deletes {path}. Re-run with --yes to confirm.")
+        raise DocQAError(f"This deletes {path}. Add --yes to confirm.")
     shutil.rmtree(path)
     print(f"Deleted index {path}.")
     return 0
@@ -409,15 +436,12 @@ def cmd_doctor(args):
         check("index", False, str(e))
     embed = store.meta.get("embed_model", DEFAULT_EMBED_MODEL)
     check("python >= 3.11", sys.version_info >= (3, 11), sys.version.split()[0])
-    pkgs = [("faiss", "faiss-cpu"), ("numpy", "numpy"), ("pypdf", "pypdf"),
-            ("docx", "python-docx"), ("langchain_text_splitters", "langchain-text-splitters"),
-            ("langchain_ollama", "langchain-ollama")]
+    pkgs = "faiss-cpu numpy pypdf python-docx langchain-text-splitters langchain-ollama"
     if not embed.startswith("ollama:") and embed != "hash":
-        pkgs += [("langchain_huggingface", "langchain-huggingface"),
-                 ("sentence_transformers", "sentence-transformers")]
-    for mod, pkg in pkgs:
+        pkgs += " langchain-huggingface sentence-transformers"
+    for pkg in pkgs.split():
         try:
-            __import__(mod)
+            __import__({"faiss-cpu": "faiss", "python-docx": "docx"}.get(pkg, pkg).replace("-", "_"))
             check(f"package {pkg}", True)
         except Exception as e:
             check(f"package {pkg}", False, f"pip install {pkg} ({type(e).__name__})")
@@ -452,50 +476,42 @@ def log(args, msg):
 
 def build_parser():
     common = argparse.ArgumentParser(add_help=False)
-    common.add_argument("--index", default=DEFAULT_INDEX,
-                        help="index folder (default: %(default)s, env DOCQA_INDEX)")
+    common.add_argument("--index", default=DEFAULT_INDEX, help="index folder (env DOCQA_INDEX)")
     common.add_argument("--json", action="store_true", help="machine-readable output")
     common.add_argument("-q", "--quiet", action="store_true", help="no progress logs")
-
     llm = argparse.ArgumentParser(add_help=False)
-    llm.add_argument("--model", default=DEFAULT_LLM,
-                     help="Ollama model (default: %(default)s, env DOCQA_MODEL)")
-    llm.add_argument("--ollama-url", default=DEFAULT_OLLAMA_URL,
-                     help="Ollama server (default: %(default)s, env OLLAMA_HOST)")
+    llm.add_argument("--model", default=DEFAULT_LLM, help="Ollama model (env DOCQA_MODEL)")
+    llm.add_argument("--ollama-url", default=DEFAULT_OLLAMA_URL, help="env OLLAMA_HOST")
 
     p = argparse.ArgumentParser(prog="docqa.py", description=__doc__.split("\n")[0])
     p.add_argument("--version", action="version", version=__version__)
     sub = p.add_subparsers(dest="cmd", required=True)
 
-    s = sub.add_parser("ingest", parents=[common], help="add files or folders to the index")
-    s.add_argument("paths", nargs="+", help=f"files or folders ({', '.join(sorted(SUPPORTED))})")
-    s.add_argument("--embed-model", default=None,
-                   help=f"embedding model for a NEW index (default: {DEFAULT_EMBED_MODEL})")
+    def cmd(name, func, text, uses_llm=False):
+        s = sub.add_parser(name, parents=[common, llm] if uses_llm else [common], help=text)
+        s.set_defaults(func=func)
+        return s
+
+    s = cmd("ingest", cmd_ingest, "add files or folders to the index")
+    s.add_argument("paths", nargs="+", help=" ".join(sorted(SUPPORTED)))
+    s.add_argument("--embed-model", help=f"for a new index (default {DEFAULT_EMBED_MODEL})")
     s.add_argument("--chunk-size", type=int, default=500)
     s.add_argument("--chunk-overlap", type=int, default=50)
-    s.add_argument("--force", action="store_true", help="re-index files even if unchanged")
-    s.add_argument("--absolute", action="store_true", help="store absolute paths as sources")
-    s.set_defaults(func=cmd_ingest)
-
-    s = sub.add_parser("ask", parents=[common, llm], help="answer a question with sources")
+    s.add_argument("--force", action="store_true", help="re-index unchanged files")
+    s.add_argument("--absolute", action="store_true", help="store absolute paths")
+    s = cmd("ask", cmd_ask, "answer a question with sources", True)
     s.add_argument("question")
-    s.add_argument("-k", type=int, default=4, help="passages to retrieve (default 4)")
-    s.set_defaults(func=cmd_ask)
-
-    s = sub.add_parser("search", parents=[common], help="show the best-matching passages")
+    s.add_argument("-k", type=int, default=4, help="passages to use")
+    s = cmd("summarize", cmd_summarize, "summarize one indexed file", True)
+    s.add_argument("file", help="indexed file path or part of its name")
+    s.add_argument("--words", type=int, default=250)
+    s.add_argument("--batch-chars", type=int, default=6000, help="text per model call")
+    s = cmd("search", cmd_search, "show the best-matching passages")
     s.add_argument("query")
     s.add_argument("-k", type=int, default=4)
-    s.set_defaults(func=cmd_search)
-
-    s = sub.add_parser("info", parents=[common], help="show what is indexed")
-    s.set_defaults(func=cmd_info)
-
-    s = sub.add_parser("reset", parents=[common], help="delete the index")
-    s.add_argument("--yes", action="store_true", help="confirm deletion")
-    s.set_defaults(func=cmd_reset)
-
-    s = sub.add_parser("doctor", parents=[common, llm], help="check the environment")
-    s.set_defaults(func=cmd_doctor)
+    cmd("info", cmd_info, "show what is indexed")
+    cmd("reset", cmd_reset, "delete the index").add_argument("--yes", action="store_true")
+    cmd("doctor", cmd_doctor, "check the environment", True)
     return p
 
 
@@ -504,9 +520,6 @@ def main(argv=None):
         if hasattr(stream, "reconfigure"):
             stream.reconfigure(encoding="utf-8", errors="replace")
     args = build_parser().parse_args(argv)
-    if args.cmd == "ingest":
-        args.embed_model_given = args.embed_model is not None
-        args.embed_model = args.embed_model or DEFAULT_EMBED_MODEL
     try:
         return args.func(args)
     except DocQAError as e:
@@ -515,8 +528,6 @@ def main(argv=None):
         else:
             print(f"error: {e}", file=sys.stderr)
         return 2
-    except KeyboardInterrupt:
-        return 130
 
 
 if __name__ == "__main__":

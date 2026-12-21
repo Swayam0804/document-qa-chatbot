@@ -47,6 +47,18 @@ Sources:
   [2] policies/leave.docx  (score 0.64)
 ```
 
+For questions about a whole document, such as its main topic or an overview,
+use `summarize`. `ask` only sees the few best-matching passages:
+
+```bash
+python scripts/docqa.py summarize "LECTURE 3"    # file name or part of it
+python scripts/docqa.py summarize handbook --words 150 --json
+```
+
+`summarize` sends the file to the model in parts of about 6,000 characters,
+takes notes on each part, and then combines the notes into one summary that
+keeps page tags such as `(p.4)`.
+
 ## Use it from an AI agent
 
 - **Claude Code:** copy the `local-doc-qa` folder to `~/.claude/skills/` (or
@@ -62,6 +74,7 @@ Sources:
 - PDF (with page numbers), DOCX (paragraphs and tables), CSV (with row numbers), TXT and Markdown.
 - Incremental indexing: new files are added, unchanged files are skipped by SHA-256, changed files are re-indexed.
 - Every answer lists its sources, so you can check it.
+- `summarize` covers a whole file, for overview and "main topic" questions.
 - `--json` on every command for scripts and agents.
 - `search` returns passages without calling an LLM, so an agent can write the answer itself.
 - `doctor` checks packages, the Ollama server, both models and the index.
@@ -74,6 +87,7 @@ Sources:
 | --- | --- |
 | `ingest PATH...` | Add files or folders to the index |
 | `ask "QUESTION"` | Retrieve passages and answer with the local LLM, with sources |
+| `summarize FILE` | Summarize one whole indexed file (map-reduce), with page tags |
 | `search "QUERY"` | Show the best-matching passages and scores |
 | `info` | List indexed files and the embedding model |
 | `reset --yes` | Delete the index |

@@ -5,7 +5,7 @@ description: >-
   PDF, DOCX, CSV, TXT or Markdown files, wants answers with sources from files
   on disk, or needs document Q&A that stays private. Answers with page-level
   citations, fully offline, using a local FAISS index and a local Ollama model.
-version: 0.1.0
+version: 0.2.0
 summary: Private, offline Q&A over your PDFs, DOCX and CSVs, with cited sources.
 tags: [rag, ollama, faiss, local-llm, document-qa, pdf, offline, privacy]
 keywords: [retrieval augmented generation, semantic search, chat with pdf, llama3]
@@ -36,7 +36,13 @@ Prefer `--json` when you will parse the result.
    Ingest *adds* to the index. Unchanged files are skipped and changed files are
    re-indexed, so it is safe to re-run.
 3. **Answer the question**, choosing one route:
-   - `python scripts/docqa.py ask "question" --json` asks the local Ollama model
+   - **Whole-document questions** (summarize it, main topic, overview, key
+     points, "what is this file about"): `python scripts/docqa.py summarize
+     "<file name or part of it>" --json`. It reads every chunk of that one file
+     (map-reduce with the local model) and returns `summary` with page tags, plus
+     `file`, `pages` and `chunks`. Run `info` first if you need the exact name.
+     Search-based `ask` only sees a few passages, so it misses these questions.
+   - **Specific questions:** `python scripts/docqa.py ask "question" --json` asks the local Ollama model
      and returns `answer` plus `sources` (file, page or row, score).
    - `python scripts/docqa.py search "question" -k 5 --json` returns the best
      passages only. Use this when Ollama is not available, or when you would
@@ -53,7 +59,9 @@ Prefer `--json` when you will parse the result.
 
 | Option | Command | Default |
 | --- | --- | --- |
-| `--model NAME` | ask, doctor | `llama3` (env `DOCQA_MODEL`) |
+| `--model NAME` | ask, summarize, doctor | `llama3` (env `DOCQA_MODEL`) |
+| `--words N` | summarize | 250 |
+| `--batch-chars N` | summarize | 6000 characters per model call |
 | `-k N` | ask, search | 4 |
 | `--embed-model NAME` | ingest (new index only) | `ollama:nomic-embed-text` (env `DOCQA_EMBED_MODEL`); a Hugging Face model name also works after `pip install -r requirements-hf.txt` |
 | `--chunk-size`, `--chunk-overlap` | ingest | 500, 50 |
@@ -68,6 +76,10 @@ The embedding model is fixed when an index is created. To switch models, run
   `--json`) says what to do. Relay it rather than retrying blindly.
 - Scanned PDFs without a text layer produce "no extractable text". OCR is not
   supported.
-- If `ask` answers "I could not find this in the documents", run `search` with
-  a larger `-k` or rephrased query before telling the user it is absent.
+- If `ask` answers "I could not find this in the documents" and the question is
+  about a whole file, use `summarize`. Otherwise run `search` with a larger `-k`
+  or a rephrased query before telling the user it is absent.
+- `summarize` takes one model call per ~6,000 characters, so a long PDF can
+  take a few minutes on a CPU. Tell the user before you start one.
+- If `summarize` says several files match, pick one from the list it prints.
 - Answers come only from indexed text, so check `info` if a file seems ignored.

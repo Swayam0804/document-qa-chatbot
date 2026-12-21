@@ -108,6 +108,17 @@ with tempfile.TemporaryDirectory() as tmp:
     check("Sources:" in r.stdout and "solar_system.txt" in r.stdout,
           "ask prints a Sources list in text mode")
 
+    r = run_json("summarize", "handbook", "--model", "fake", "--batch-chars", "60")
+    check(r["file"].endswith("handbook.pdf") and r["pages"] == "1-2" and r["model_calls"] > 1,
+          "summarize maps over a file's chunks and reports its pages")
+
+    r = run_json("summarize", "policy.docx", "--model", "fake")
+    check(r["summary"] and r["model_calls"] == 1, "summarize a short file in one call")
+
+    r = run("summarize", "no-such-file", "--model", "fake", ok=False)
+    check(r.returncode == 2 and "0 indexed files match" in r.stderr,
+          "summarize lists indexed files when nothing matches")
+
     r = run("ingest", str(SAMPLES), "--embed-model", "other-model", ok=False)
     check(r.returncode == 2, "refuses to mix embedding models in one index")
 
