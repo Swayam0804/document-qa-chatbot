@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>local-doc-qa</title>
-<meta name="claude:search" content="Landing page for local-doc-qa, an open-source command-line tool and agent skill that answers questions about your own PDF, DOCX, CSV and text files offline, with cited sources. Shows a terminal demo, the retrieval pipeline, install steps, commands, benchmark bars and how to use it from AI agents. Cobalt and white developer-tool style, like a product homepage or project README site.">
+<meta name="claude:search" content="Landing page for local-doc-qa, an open-source command-line tool and agent skill that answers questions about your own PDF, DOCX, CSV and text files offline, with cited sources. Shows a terminal demo, the retrieval pipeline, install steps, commands, benchmark bars, how to use it from AI agents, and a free versus Pro comparison with links to both listings. Cobalt and white developer-tool style, like a product homepage or project README site.">
 <meta name="description" content="Private, offline question answering over your PDFs, DOCX and CSVs with page-level citations. A CLI and SKILL.md agent skill built on FAISS and Ollama. MIT licensed.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -85,6 +85,12 @@ td code{background:var(--pale);padding:2px 6px;border-radius:5px}
 .row.base i{background:light-dark(#b9c4ea,#3a4478)}
 .row b{font-family:"Space Grotesk";font-size:18px;text-align:right}
 .why .card{background:transparent}
+.ticks{padding:0;margin:14px 0 20px;list-style:none}
+.ticks li{padding:6px 0 6px 26px;position:relative;border-bottom:1px solid var(--line)}
+.ticks li::before{content:"";position:absolute;left:2px;top:13px;width:12px;height:7px;border:solid var(--co2);border-width:0 0 2.5px 2.5px;transform:rotate(-45deg)}
+.pmute{color:var(--mute);margin:0}
+.procard{border:2px solid var(--co2)}
+.b1p{background:var(--co);color:#fff}.b3{border:1.5px solid var(--co2);color:var(--co2)}
 footer{background:var(--co);color:#dfe6ff}
 footer .in{display:flex;flex-wrap:wrap;gap:16px 28px;align-items:center}
 footer a{color:#fff}
@@ -97,7 +103,7 @@ footer b{font-family:"Space Grotesk";color:#fff;margin-right:auto}
 <body>
 <nav><div class="in">
   <b><svg width="26" height="26" viewBox="0 0 26 26" aria-hidden="true"><path d="M5 2h11l5 5v17H5z" fill="#fff"/><path d="M16 2v5h5" fill="#c9d5ff"/><circle cx="12" cy="15" r="4" fill="none" stroke="#1240e0" stroke-width="2.2"/><path d="M15 18l3.5 3.5" stroke="#1240e0" stroke-width="2.4" stroke-linecap="round"/></svg>local-doc-qa</b>
-  <div class="links"><a href="#how">How it works</a><a href="#install">Install</a><a href="#commands">Commands</a><a href="#bench">Benchmark</a><a href="#agents">Use with agents</a></div>
+  <div class="links"><a href="#how">How it works</a><a href="#install">Install</a><a href="#commands">Commands</a><a href="#bench">Benchmark</a><a href="#pro">Pro</a><a href="#agents">Use with agents</a></div>
   <a class="gh" href="https://github.com/Swayam0804/document-qa-chatbot/tree/main/local-doc-qa">GitHub</a>
 </div></nav>
 
@@ -106,7 +112,7 @@ footer b{font-family:"Space Grotesk";color:#fff;margin-right:auto}
     <h1>Ask questions about your own documents, fully offline</h1>
     <p>local-doc-qa indexes your PDFs, Word files, CSVs and notes on your machine and answers questions with the exact file and page each fact came from. Use it as a command-line tool, or drop it into any AI agent that reads SKILL.md skills.</p>
     <ul class="tags"><li>PDF, DOCX, CSV, TXT, MD</li><li>FAISS + Ollama</li><li>Cited sources</li><li>No cloud APIs</li><li>MIT licensed</li></ul>
-    <div class="cta"><a class="btn b1" href="#install">Install in 3 steps</a><a class="btn b2" href="https://github.com/Swayam0804/document-qa-chatbot/tree/main/local-doc-qa">View the source</a></div>
+    <div class="cta"><a class="btn b1" href="https://www.agensi.io/skills/local-doc-qa">Get it free on Agensi</a><a class="btn b2" href="#pro">See Pro, $5</a><a class="btn b2" href="https://github.com/Swayam0804/document-qa-chatbot/tree/main/local-doc-qa">View the source</a></div>
   </div>
   <div>
     <div class="term" role="region" aria-label="Terminal demo">
@@ -171,9 +177,22 @@ footer b{font-family:"Space Grotesk";color:#fff;margin-right:auto}
   <p class="lede" style="margin-top:28px">Limits: no OCR for scanned PDFs, one embedding model per index, exact search that suits up to a few hundred thousand chunks.</p>
 </div></section>
 
+<section class="band" id="pro"><div class="in">
+  <h2>Need scans, slides or follow-up questions? Pro adds them</h2>
+  <p class="lede">The free version stays MIT and fully usable. local-doc-qa-pro is a separate paid skill on Agensi, $5, still fully offline.</p>
+  <div class="grid2">
+    <div class="card"><h3>Free</h3><p class="pmute">MIT licensed, source on GitHub</p><ul class="ticks" id="freeL"></ul>
+      <a class="btn b3" href="https://www.agensi.io/skills/local-doc-qa">Get it free</a></div>
+    <div class="card procard"><h3>Pro · $5</h3><p class="pmute">Everything in Free, plus</p><ul class="ticks" id="proL"></ul>
+      <a class="btn b1p" href="https://www.agensi.io/skills/local-doc-qa-pro">Get Pro on Agensi</a></div>
+  </div>
+</div></section>
+
 <footer class="band"><div class="in">
   <b>local-doc-qa</b>
   <a href="https://github.com/Swayam0804/document-qa-chatbot/tree/main/local-doc-qa">Source on GitHub</a>
+  <a href="https://www.agensi.io/skills/local-doc-qa">Free on Agensi</a>
+  <a href="https://www.agensi.io/skills/local-doc-qa-pro">Pro on Agensi</a>
   <a href="https://github.com/Swayam0804/document-qa-chatbot">Original Flask app</a>
   <a href="https://github.com/Swayam0804/document-qa-chatbot/blob/main/LICENSE">MIT License</a>
   <span>by Swayam0804</span>
@@ -226,7 +245,7 @@ tabs.addEventListener('click',e=>{const b=e.target.closest('button');if(b)show(b
 show('ask');
 
 const steps=[
- ['Get the skill','Clone the repository. The skill lives in its local-doc-qa folder.','git clone https://github.com/Swayam0804/document-qa-chatbot\ncd document-qa-chatbot/local-doc-qa'],
+ ['Get the skill','Download it free from <a href="https://www.agensi.io/skills/local-doc-qa">Agensi</a>, or clone the repository. The skill lives in its local-doc-qa folder.','git clone https://github.com/Swayam0804/document-qa-chatbot\ncd document-qa-chatbot/local-doc-qa'],
  ['Install packages','Six packages, no PyTorch needed.','pip install -r requirements.txt'],
  ['Pull the models','One chat model and one embedding model. Any Ollama chat model works with --model.','ollama pull llama3\nollama pull nomic-embed-text\npython scripts/docqa.py doctor']
 ];
@@ -258,6 +277,11 @@ const bars=[
 ];
 document.getElementById('bars').innerHTML=bars.map(([h,sub,v,l])=>`<div class="bar2"><h3>${h} <small style="font:400 14px Inter;color:var(--mute)">${sub}</small></h3>`+
  [['local-doc-qa',0,''],['Keyword baseline',1,' base']].filter(([,i])=>v[i]!=null).map(([n,i,c])=>`<div class="row${c}"><span>${n}</span><i style="width:${v[i]}%"></i><b>${l[i]}</b></div>`).join('')+'</div>').join('');
+
+const freeL=['PDF, DOCX, CSV, TXT and Markdown','Vector search with cited sources','Whole-file summaries','Seven commands with --json','Works with any agent or as a CLI'];
+const proL=['Hybrid search: BM25 keywords plus FAISS vectors','OCR for scanned PDFs and images (Tesseract or a local vision model)','PPTX, XLSX, HTML, EPUB and images, 10 file types in all','Named collections to keep document sets apart','Follow-up questions with chat memory','Watch a folder and index new files as they arrive','Markdown reports and an accuracy evaluation command'];
+document.getElementById('freeL').innerHTML=freeL.map(t=>`<li>${t}</li>`).join('');
+document.getElementById('proL').innerHTML=proL.map(t=>`<li>${t}</li>`).join('');
 
 document.addEventListener('click',async e=>{const b=e.target.closest('.copy');if(!b)return;
  let t=document.getElementById(b.dataset.c).textContent;if(b.dataset.c==='json')t=t.split('\n')[0].slice(2);
