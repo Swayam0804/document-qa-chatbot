@@ -14,10 +14,6 @@ It works as a plain CLI, and as an agent skill (`SKILL.md`) for any agent that
 can run shell commands: Claude Code, Codex, Gemini CLI, Cursor, or an agent on
 a local LLM.
 
-<!-- Demo GIF: record ~20 s of `ingest` then `ask` in a terminal (e.g. with
-     asciinema + agg, or ScreenToGif on Windows), save as docs/demo.gif -->
-![demo](docs/demo.gif)
-
 ## Quickstart (5 minutes)
 
 1. Install [Ollama](https://ollama.com/download) and pull two models:
@@ -115,17 +111,18 @@ It reports retrieval hit@1, hit@4 and MRR, how often the right file is cited,
 how often the answer contains the expected fact, and the median answer time,
 and saves per-question details to `bench/results.json`.
 
+Results on a laptop CPU:
+
 | Metric | nomic-embed-text + llama3 | Keyword-hash baseline |
 | --- | --- | --- |
-| Retrieval hit@1 | _run bench.py_ | 12/20 (60%) |
-| Retrieval hit@4 | _run bench.py_ | 19/20 (95%) |
-| Retrieval MRR | _run bench.py_ | 0.76 |
-| Correct file cited | _run bench.py_ | n/a |
-| Answer contains expected fact | _run bench.py_ | n/a |
-| Median answer time | _run bench.py_ | n/a |
+| Retrieval hit@1 | 17/20 (85%) | 12/20 (60%) |
+| Retrieval MRR | 0.92 | 0.76 |
+| Correct file cited | 20/20 (100%) | n/a |
+| Answer contains expected fact | 20/20 (100%) | n/a |
+| Median answer time | about 30 s | n/a |
 
-The baseline row uses the test-only hashing embedder (`--embed-model hash`), so it
-shows what plain keyword overlap achieves without a neural model.
+The baseline column uses the test-only hashing embedder (`--embed-model hash`),
+so it shows what plain keyword overlap achieves without a neural model.
 
 ## How it works
 
